@@ -29,15 +29,6 @@ export async function apiFetch(
   }
 
   const controller = new AbortController();
-  const onAbort = () => controller.abort();
-  if (init.signal) {
-    if (init.signal.aborted) {
-      controller.abort();
-    } else {
-      init.signal.addEventListener("abort", onAbort, { once: true });
-    }
-  }
-
   const timer = window.setTimeout(() => controller.abort(), timeoutMs);
 
   try {
@@ -53,9 +44,6 @@ export async function apiFetch(
     throw error;
   } finally {
     window.clearTimeout(timer);
-    if (init.signal) {
-      init.signal.removeEventListener("abort", onAbort);
-    }
   }
 }
 
@@ -67,8 +55,4 @@ export function warmApi(): void {
     cache: "no-store",
     signal: AbortSignal.timeout(20_000),
   }).catch(() => undefined);
-}
-
-export function shouldKeepPolling(status: number, attempts: number, maxAttempts: number): boolean {
-  return status === 404 && attempts < maxAttempts;
 }

@@ -15,9 +15,7 @@ import { Separator } from "@/components/ui/separator";
 import { useEffect } from "react";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { warmApi } from "@/lib/api";
-import { getClerkAppearance } from "@/lib/clerk";
 import { cn } from "@/lib/utils";
-import { useThemeStore } from "@/stores/theme";
 
 const nav = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -30,7 +28,6 @@ const nav = [
 ] as const;
 
 export function AppShell() {
-  const theme = useThemeStore((state) => state.theme);
   // One shared /api/me load + wake free-tier API if it was sleeping.
   useCurrentUser();
   useEffect(() => {
@@ -78,7 +75,7 @@ export function AppShell() {
             <div className="ml-auto flex items-center gap-3">
               <ThemeToggle />
               <Separator orientation="vertical" className="hidden h-6 sm:block" />
-              <UserButton afterSignOutUrl="/" appearance={getClerkAppearance(theme)} />
+              <UserButton afterSignOutUrl="/" />
             </div>
           </header>
           <nav className="flex gap-1 overflow-x-auto border-b border-border/80 bg-card/50 px-3 py-2 md:hidden">

@@ -61,12 +61,6 @@ export function DashboardPage() {
                 <p className="text-sm capitalize text-muted-foreground">{user.plan} plan</p>
               </div>
             ) : null}
-            {status === "missing" ? (
-              <p className="text-sm text-muted-foreground">
-                Signed in, but your account row could not be created yet. Refresh once and try
-                again.
-              </p>
-            ) : null}
             {status === "error" ? (
               <p className="text-sm text-destructive">
                 {errorMessage ?? "Could not reach the API. Is it running on :3001?"}
