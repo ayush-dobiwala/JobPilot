@@ -18,15 +18,14 @@ This creates `match_score_runs`.
 
 ---
 
-## 1. LLM API key (OpenAI college credit OR Anthropic)
+## 1. LLM API key (OpenAI or OpenRouter)
 
-Match Scorer needs **one** of:
+Match Scorer uses **one** of:
 
 | Option | Cost | Env |
 |--------|------|-----|
 | **OpenAI** (college $ credit) | Uses your school credit | `OPENAI_API_KEY` + `MOCK_MATCH_SCORER=false` |
-| **Anthropic Claude** | Often needs paid balance | `ANTHROPIC_API_KEY` |
-| **Mock** | Free, weaker results | `MOCK_MATCH_SCORER=true` |
+| **Mock** | Free, weaker results | `MOCK_MATCH_SCORER=true`, or no `OPENAI_API_KEY` |
 
 ### Use your college key (OpenAI or OpenRouter)
 
@@ -43,7 +42,7 @@ MOCK_MATCH_SCORER=false
 
 JobPilot auto-routes `sk-or-` keys to `https://openrouter.ai/api/v1`.
 
-**Direct OpenAI** keys start with `sk-` (not `sk-or-` / `sk-ant-`):
+**Direct OpenAI** keys start with `sk-` (not `sk-or-`):
 
 ```env
 OPENAI_API_KEY=sk-...
@@ -57,18 +56,9 @@ MOCK_MATCH_SCORER=false
 OPENAI_BASE_URL=https://whatever-your-school-says/v1
 ```
 
-4. Restart the API. Log should say `Match scorer: openrouter (...)` or `openai (...)`.
+4. Restart the API.
 
 `gpt-4o-mini` / `openai/gpt-4o-mini` is cheap — $25 lasts a long time for match scoring.
-
-### Anthropic free credit?
-
-Often **not available** anymore; console may require a card. You do **not** need Anthropic if OpenAI works.
-
-### Anthropic (optional)
-
-1. [console.anthropic.com](https://console.anthropic.com) → API keys  
-2. `ANTHROPIC_API_KEY=sk-ant-...` and leave `OPENAI_API_KEY` empty (OpenAI is preferred when both are set)
 
 ---
 
@@ -202,4 +192,4 @@ Suggested free/cheap stack:
 
 ## Users never need these keys
 
-End users only sign in with Clerk on your site. Your server holds Anthropic/Stripe/Supabase secrets.
+End users only sign in with Clerk on your site. Your server holds the OpenAI/Stripe/Supabase secrets.
