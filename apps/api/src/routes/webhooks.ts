@@ -2,6 +2,7 @@
 // Each request is signed; we check the signature before trusting the body.
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 import Stripe from "stripe";
 import { Webhook } from "svix";
 import { z } from "zod";
@@ -24,7 +25,7 @@ export const webhookRoutes = new Hono();
 webhookRoutes.post("/clerk", async (c) => {
   const secret = process.env.CLERK_WEBHOOK_SIGNING_SECRET;
   if (!secret) {
-    return c.json({ error: "Webhook is not configured" }, 503);
+    throw new HTTPException(503, { message: "Webhook is not configured" });
   }
 
   let payload: unknown;
@@ -35,12 +36,12 @@ webhookRoutes.post("/clerk", async (c) => {
       "svix-signature": c.req.header("svix-signature") ?? "",
     });
   } catch {
-    return c.json({ error: "Invalid webhook signature" }, 401);
+    throw new HTTPException(401, { message: "Invalid webhook signature" });
   }
 
   const event = clerkEvent.safeParse(payload);
   if (!event.success) {
-    return c.json({ error: "Invalid webhook payload" }, 400);
+    throw new HTTPException(400, { message: "Invalid webhook payload" });
   }
   const { type, data } = event.data;
   const email = data.email_addresses[0]?.email_address;
@@ -60,12 +61,12 @@ webhookRoutes.post("/clerk", async (c) => {
 webhookRoutes.post("/stripe", async (c) => {
   const signature = c.req.header("stripe-signature");
   if (!signature) {
-    return c.json({ error: "Missing stripe-signature" }, 400);
+    throw new HTTPException(400, { message: "Missing stripe-signature" });
   }
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   const stripeKey = process.env.STRIPE_SECRET_KEY;
   if (!secret || !stripeKey) {
-    return c.json({ error: "Stripe webhook is not configured" }, 400);
+    throw new HTTPException(400, { message: "Stripe webhook is not configured" });
   }
 
   let event: Stripe.Event;
@@ -78,7 +79,7 @@ webhookRoutes.post("/stripe", async (c) => {
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Invalid webhook";
-    return c.json({ error: message }, 400);
+    throw new HTTPException(400, { message });
   }
 
   if (

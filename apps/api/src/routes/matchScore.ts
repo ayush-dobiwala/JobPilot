@@ -172,7 +172,7 @@ matchScoreRoutes.post("/", async (c) => {
 
   const usage = await getUsage(userId);
   if (usage.limit !== null && usage.used >= usage.limit) {
-    return c.json({ error: "Free tier match score limit reached for this month" }, 402);
+    throw new HTTPException(402, { message: "Free tier match score limit reached for this month" });
   }
 
   const [resume] = await db
@@ -180,7 +180,7 @@ matchScoreRoutes.post("/", async (c) => {
     .from(resumes)
     .where(and(eq(resumes.id, body.resumeId), eq(resumes.userId, userId)));
   if (!resume?.parsedText?.trim()) {
-    return c.json({ error: "Resume not found" }, 404);
+    throw new HTTPException(404, { message: "Resume not found" });
   }
 
   let result: ScoreResult;
@@ -189,7 +189,7 @@ matchScoreRoutes.post("/", async (c) => {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Match score failed";
     console.error("match-score failed:", message);
-    return c.json({ error: message }, 502);
+    throw new HTTPException(502, { message });
   }
 
   await db.insert(matchScoreRuns).values({

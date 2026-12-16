@@ -6,8 +6,7 @@ import { z } from "zod";
 import { db } from "../db/client.js";
 import { resumes } from "../db/schema.js";
 import { readJson, type AppEnv } from "../http.js";
-
-const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+import { extractResumeText } from "../resumeText.js";
 
 const createBody = z.object({
   parsedText: z.string({ error: "parsedText is required" }).trim().min(1, "parsedText is required"),
@@ -48,51 +47,6 @@ async function saveResume(
   return row;
 }
 
-/** Pulls plain text out of an uploaded PDF or .docx file. */
-async function extractText(file: File): Promise<string> {
-  if (file.size === 0) throw new HTTPException(400, { message: "Empty file" });
-  if (file.size > MAX_UPLOAD_BYTES) {
-    throw new HTTPException(400, { message: "File too large (max 5 MB)" });
-  }
-
-  const name = file.name.toLowerCase();
-  const buffer = Buffer.from(await file.arrayBuffer());
-  let text: string;
-  try {
-    // Loaded only when needed: importing these at startup can hang Bun.
-    if (name.endsWith(".pdf")) {
-      const { PDFParse } = await import("pdf-parse");
-      const parser = new PDFParse({ data: buffer });
-      try {
-        text = (await parser.getText()).text;
-      } finally {
-        await parser.destroy();
-      }
-    } else if (name.endsWith(".docx")) {
-      const mammoth = await import("mammoth");
-      text = (await mammoth.extractRawText({ buffer })).value;
-    } else if (name.endsWith(".doc")) {
-      throw new HTTPException(400, {
-        message: "Old .doc format is not supported. Save as .docx or PDF and try again.",
-      });
-    } else {
-      throw new HTTPException(400, { message: "Upload a PDF or Word file (.pdf, .docx)" });
-    }
-  } catch (error) {
-    if (error instanceof HTTPException) throw error;
-    const message = error instanceof Error ? error.message : "Failed to parse resume";
-    throw new HTTPException(400, { message });
-  }
-
-  if (!text.trim()) {
-    throw new HTTPException(400, {
-      message:
-        "Could not read text from that file (common with scanned/image PDFs). Export a text PDF, or paste the resume text instead.",
-    });
-  }
-  return text.trim();
-}
-
 export const resumeRoutes = new Hono<AppEnv>();
 
 resumeRoutes.get("/", async (c) => {
@@ -123,10 +77,10 @@ resumeRoutes.post("/upload", async (c) => {
   });
   const file = form.get("file");
   if (!(file instanceof File)) {
-    return c.json({ error: "file is required (PDF or Word .docx)" }, 400);
+    throw new HTTPException(400, { message: "file is required (PDF or Word .docx)" });
   }
 
-  const parsedText = await extractText(file);
+  const parsedText = await extractResumeText(file);
   const userId = c.get("userId");
   const id = crypto.randomUUID();
   const fileName = file.name || "resume.pdf";
@@ -154,7 +108,7 @@ resumeRoutes.patch("/:id", async (c) => {
 
   const [existing] = await db.select().from(resumes).where(own);
   if (!existing) {
-    return c.json({ error: "Resume not found" }, 404);
+    throw new HTTPException(404, { message: "Resume not found" });
   }
   if (body.isPrimary) {
     await clearPrimary(userId);
@@ -177,7 +131,7 @@ resumeRoutes.delete("/:id", async (c) => {
     .where(and(eq(resumes.id, c.req.param("id")), eq(resumes.userId, c.get("userId"))))
     .returning({ id: resumes.id });
   if (deleted.length === 0) {
-    return c.json({ error: "Resume not found" }, 404);
+    throw new HTTPException(404, { message: "Resume not found" });
   }
   return c.json({ ok: true });
 });

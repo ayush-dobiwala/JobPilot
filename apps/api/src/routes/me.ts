@@ -2,6 +2,7 @@
 import { createClerkClient } from "@clerk/backend";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { db } from "../db/client.js";
 import { users } from "../db/schema.js";
 import type { AppEnv } from "../http.js";
@@ -37,7 +38,7 @@ meRoutes.get("/", async (c) => {
   try {
     await copyUserFromClerk(userId);
   } catch {
-    return c.json({ error: "Could not provision user" }, 502);
+    throw new HTTPException(502, { message: "Could not provision user" });
   }
   return c.json(await findUser(userId));
 });

@@ -10,17 +10,17 @@ export type AppEnv = { Variables: { userId: string } };
 export const requireAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   const token = c.req.header("Authorization")?.replace(/^Bearer\s+/i, "");
   if (!token) {
-    return c.json({ error: "Missing token" }, 401);
+    throw new HTTPException(401, { message: "Missing token" });
   }
   const secretKey = process.env.CLERK_SECRET_KEY;
   if (!secretKey) {
-    return c.json({ error: "Auth is not configured" }, 503);
+    throw new HTTPException(503, { message: "Auth is not configured" });
   }
   try {
     const payload = await verifyToken(token, { secretKey });
     c.set("userId", payload.sub);
   } catch {
-    return c.json({ error: "Invalid token" }, 401);
+    throw new HTTPException(401, { message: "Invalid token" });
   }
   await next();
 };
@@ -35,7 +35,7 @@ export const rateLimit: MiddlewareHandler<AppEnv> = async (c, next) => {
   if (!entry || entry.resetAt <= now) {
     requestCounts.set(key, { count: 1, resetAt: now + 60_000 });
   } else if (++entry.count > 120) {
-    return c.json({ error: "Too many requests" }, 429);
+    throw new HTTPException(429, { message: "Too many requests" });
   }
   await next();
 };

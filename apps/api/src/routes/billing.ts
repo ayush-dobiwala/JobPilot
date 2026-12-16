@@ -55,7 +55,7 @@ billingRoutes.post("/checkout-session", async (c) => {
   const stripe = stripeClient();
   const priceId = process.env.STRIPE_PRICE_ID_PRO;
   if (!priceId) {
-    return c.json({ error: "Stripe billing is not configured" }, 503);
+    throw new HTTPException(503, { message: "Stripe billing is not configured" });
   }
   const userId = c.get("userId");
   const session = await stripe.checkout.sessions.create({
