@@ -49,7 +49,6 @@ export interface MatchScoreResponse {
 }
 
 export interface WishlistFromUrlResponse {
-  runId: string;
   applicationId: string;
   company: string;
   roleTitle: string;

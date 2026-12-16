@@ -1,35 +1,43 @@
+// The logged-in user. On their first visit we copy their name and email from Clerk.
+import { createClerkClient } from "@clerk/backend";
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
-import type { ResolveClerkUser } from "../lib/clerkUser.js";
-import type { UserStore } from "../services/users.js";
-import type { AppEnv } from "../types.js";
+import { db } from "../db/client.js";
+import { users } from "../db/schema.js";
+import type { AppEnv } from "../http.js";
 
-export function createMeRouter(users: UserStore, resolveClerkUser: ResolveClerkUser): Hono<AppEnv> {
-  const router = new Hono<AppEnv>();
-
-  router.get("/", async (c) => {
-    const clerkUserId = c.get("clerkUserId");
-    let user = await users.getById(clerkUserId);
-
-    if (!user) {
-      try {
-        const profile = await resolveClerkUser(clerkUserId);
-        await users.provision({
-          id: clerkUserId,
-          email: profile.email,
-          name: profile.name,
-        });
-      } catch {
-        return c.json({ error: "Could not provision user" }, 502);
-      }
-      user = await users.getById(clerkUserId);
-    }
-
-    if (!user) {
-      return c.json({ error: "User is not provisioned" }, 404);
-    }
-
-    return c.json(user);
-  });
-
-  return router;
+async function findUser(id: string) {
+  const [user] = await db.select().from(users).where(eq(users.id, id));
+  return user;
 }
+
+async function copyUserFromClerk(id: string) {
+  const clerk = createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY ?? "" });
+  const clerkUser = await clerk.users.getUser(id);
+  const email =
+    clerkUser.emailAddresses.find((entry) => entry.id === clerkUser.primaryEmailAddressId) ??
+    clerkUser.emailAddresses[0];
+  const name = [clerkUser.firstName, clerkUser.lastName].filter(Boolean).join(" ").trim();
+
+  await db
+    .insert(users)
+    .values({ id, email: email?.emailAddress ?? `${id}@users.clerk`, name: name || null })
+    .onConflictDoNothing();
+}
+
+export const meRoutes = new Hono<AppEnv>();
+
+meRoutes.get("/", async (c) => {
+  const userId = c.get("userId");
+  const existing = await findUser(userId);
+  if (existing) {
+    return c.json(existing);
+  }
+
+  try {
+    await copyUserFromClerk(userId);
+  } catch {
+    return c.json({ error: "Could not provision user" }, 502);
+  }
+  return c.json(await findUser(userId));
+});

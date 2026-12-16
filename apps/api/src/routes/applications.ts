@@ -1,80 +1,153 @@
+// The job board: list, add, edit and delete applications, plus each one's history.
+import { and, count, desc, eq, ilike, or } from "drizzle-orm";
 import { Hono } from "hono";
-import { UserNotProvisionedError, type ApplicationStore } from "../services/applications.js";
-import { parseCreateBody, parseListQuery, parseUpdateBody } from "../lib/applicationsParse.js";
-import type { AppEnv } from "../types.js";
+import { HTTPException } from "hono/http-exception";
+import { z } from "zod";
+import { db } from "../db/client.js";
+import { applicationEvents, applications, applicationStatusEnum, users } from "../db/schema.js";
+import { parse, readJson, type AppEnv } from "../http.js";
 
-export function createApplicationsRouter(store: ApplicationStore): Hono<AppEnv> {
-  const router = new Hono<AppEnv>();
+const status = z.enum(applicationStatusEnum.enumValues);
+const requiredText = (field: string) =>
+  z
+    .string({ error: `${field} is required` })
+    .trim()
+    .min(1, `${field} is required`);
+const optionalText = z.string().nullable().optional();
 
-  router.get("/", async (c) => {
-    const parsed = parseListQuery(c.req.query());
-    if (!parsed.ok) {
-      return c.json({ error: parsed.error }, 400);
-    }
+const listQuery = z.object({
+  page: z.coerce.number().int().min(1).catch(1),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .catch(20)
+    .transform((size) => Math.min(size, 100)),
+  status: status.optional(),
+  search: z.string().trim().optional(),
+});
 
-    const result = await store.list(c.get("clerkUserId"), parsed.value);
-    return c.json(result);
-  });
+const createBody = z.object({
+  company: requiredText("company"),
+  roleTitle: requiredText("roleTitle"),
+  jobUrl: z.string().optional(),
+  status: status.optional(),
+  notes: z.string().optional(),
+  salaryRange: z.string().optional(),
+});
 
-  router.post("/", async (c) => {
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Invalid JSON body" }, 400);
-    }
+const updateBody = z
+  .object({
+    company: requiredText("company").optional(),
+    roleTitle: requiredText("roleTitle").optional(),
+    jobUrl: optionalText,
+    status: status.optional(),
+    notes: optionalText,
+    salaryRange: optionalText,
+    appliedAt: z.coerce.date().nullable().optional(),
+    matchScore: z.number().int().min(0).max(100).nullable().optional(),
+  })
+  .refine((body) => Object.keys(body).length > 0, "At least one field is required");
 
-    const parsed = parseCreateBody(body);
-    if (!parsed.ok) {
-      return c.json({ error: parsed.error }, 400);
-    }
-
-    try {
-      const created = await store.create(c.get("clerkUserId"), parsed.value);
-      return c.json(created, 201);
-    } catch (error) {
-      if (error instanceof UserNotProvisionedError) {
-        return c.json({ error: error.message }, 409);
-      }
-      throw error;
-    }
-  });
-
-  router.patch("/:id", async (c) => {
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Invalid JSON body" }, 400);
-    }
-
-    const parsed = parseUpdateBody(body);
-    if (!parsed.ok) {
-      return c.json({ error: parsed.error }, 400);
-    }
-
-    const updated = await store.update(c.get("clerkUserId"), c.req.param("id"), parsed.value);
-    if (!updated) {
-      return c.json({ error: "Application not found" }, 404);
-    }
-    return c.json(updated);
-  });
-
-  router.delete("/:id", async (c) => {
-    const deleted = await store.delete(c.get("clerkUserId"), c.req.param("id"));
-    if (!deleted) {
-      return c.json({ error: "Application not found" }, 404);
-    }
-    return c.body(null, 204);
-  });
-
-  router.get("/:id/events", async (c) => {
-    const events = await store.listEvents(c.get("clerkUserId"), c.req.param("id"));
-    if (!events) {
-      return c.json({ error: "Application not found" }, 404);
-    }
-    return c.json({ data: events });
-  });
-
-  return router;
+async function findOwnApplication(userId: string, id: string) {
+  const [row] = await db
+    .select()
+    .from(applications)
+    .where(and(eq(applications.id, id), eq(applications.userId, userId)));
+  if (!row) {
+    throw new HTTPException(404, { message: "Application not found" });
+  }
+  return row;
 }
+
+export const applicationRoutes = new Hono<AppEnv>();
+
+applicationRoutes.get("/", async (c) => {
+  const query = parse(listQuery, c.req.query());
+  const term = query.search ? `%${query.search}%` : undefined;
+  const where = and(
+    eq(applications.userId, c.get("userId")),
+    query.status ? eq(applications.status, query.status) : undefined,
+    term ? or(ilike(applications.company, term), ilike(applications.roleTitle, term)) : undefined,
+  );
+
+  const [rows, [total]] = await Promise.all([
+    db
+      .select()
+      .from(applications)
+      .where(where)
+      .orderBy(desc(applications.createdAt))
+      .limit(query.pageSize)
+      .offset((query.page - 1) * query.pageSize),
+    db.select({ value: count() }).from(applications).where(where),
+  ]);
+
+  return c.json({
+    data: rows,
+    page: query.page,
+    pageSize: query.pageSize,
+    total: total?.value ?? 0,
+  });
+});
+
+applicationRoutes.post("/", async (c) => {
+  const body = await readJson(c, createBody);
+  const userId = c.get("userId");
+
+  const [user] = await db.select({ id: users.id }).from(users).where(eq(users.id, userId));
+  if (!user) {
+    throw new HTTPException(409, { message: "User is not provisioned" });
+  }
+
+  const [row] = await db
+    .insert(applications)
+    .values({ ...body, userId, appliedAt: body.status === "applied" ? new Date() : null })
+    .returning();
+  return c.json(row, 201);
+});
+
+applicationRoutes.patch("/:id", async (c) => {
+  const body = await readJson(c, updateBody);
+  const userId = c.get("userId");
+  const existing = await findOwnApplication(userId, c.req.param("id"));
+
+  // Moving a card to "Applied" stamps today's date, unless a date was already set or sent.
+  let appliedAt = existing.appliedAt;
+  if (body.appliedAt !== undefined) {
+    appliedAt = body.appliedAt;
+  } else if (body.status === "applied" && !existing.appliedAt) {
+    appliedAt = new Date();
+  }
+
+  const [row] = await db
+    .update(applications)
+    .set({ ...body, appliedAt })
+    .where(eq(applications.id, existing.id))
+    .returning();
+
+  if (body.status && body.status !== existing.status) {
+    await db.insert(applicationEvents).values({
+      applicationId: existing.id,
+      eventType: "status_change",
+      payload: { from: existing.status, to: body.status },
+    });
+  }
+
+  return c.json(row);
+});
+
+applicationRoutes.delete("/:id", async (c) => {
+  const existing = await findOwnApplication(c.get("userId"), c.req.param("id"));
+  await db.delete(applications).where(eq(applications.id, existing.id));
+  return c.body(null, 204);
+});
+
+applicationRoutes.get("/:id/events", async (c) => {
+  const existing = await findOwnApplication(c.get("userId"), c.req.param("id"));
+  const events = await db
+    .select()
+    .from(applicationEvents)
+    .where(eq(applicationEvents.applicationId, existing.id))
+    .orderBy(desc(applicationEvents.createdAt));
+  return c.json({ data: events });
+});
