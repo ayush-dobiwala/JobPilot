@@ -2,57 +2,67 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * JobPilot design tokens. Every colour in the app comes from here.
+ *   white  #FFFFFF  page
+ *   navy   #14213D  text and main buttons
+ *   sky    #CFE8F7  large areas
+ *   yellow #FFC93C  one highlight per screen
+ *   red    #D64545  errors and delete only
+ * Values are HSL channels so Tailwind can add opacity (bg-primary/10).
+ */
 @layer base {
   :root {
-    /* Light: clean slate + teal (readable, not purple-on-white) */
-    --background: 210 40% 98%;
-    --foreground: 222 47% 11%;
+    --background: 0 0% 100%;
+    --foreground: 221 51% 16%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 221 51% 16%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 173 80% 28%;
+    --popover-foreground: 221 51% 16%;
+    --primary: 221 51% 16%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 30% 94%;
-    --secondary-foreground: 222 35% 18%;
-    --muted: 210 28% 94%;
-    --muted-foreground: 215 16% 36%;
-    --accent: 188 72% 36%;
-    --accent-foreground: 0 0% 100%;
-    --destructive: 0 72% 48%;
+    --secondary: 203 71% 89%;
+    --secondary-foreground: 221 51% 16%;
+    --muted: 203 60% 95%;
+    --muted-foreground: 221 18% 38%;
+    --accent: 43 100% 62%;
+    --accent-foreground: 221 51% 16%;
+    --destructive: 0 64% 55%;
     --destructive-foreground: 0 0% 100%;
-    --border: 214 24% 86%;
-    --input: 214 24% 86%;
-    --ring: 173 80% 28%;
-    --surface-glow: 173 55% 42%;
-    --hero-mid: 210 35% 96%;
-    --hero-deep: 210 40% 98%;
+    /* Darker red for small error text so it stays readable on white. */
+    --destructive-text: 0 58% 44%;
+    --border: 214 30% 85%;
+    --input: 218 16% 58%;
+    --ring: 221 51% 16%;
+    --sky: 203 71% 89%;
+    --sky-foreground: 221 51% 16%;
+    --perforation: 214 25% 75%;
   }
 
   .dark {
-    /* Rich indigo night sky — the look users loved */
-    --background: 243 42% 7%;
-    --foreground: 220 30% 96%;
-    --card: 243 36% 11%;
-    --card-foreground: 220 30% 96%;
-    --popover: 243 34% 13%;
-    --popover-foreground: 220 30% 96%;
-    --primary: 252 90% 72%;
-    --primary-foreground: 243 42% 10%;
-    --secondary: 243 28% 16%;
-    --secondary-foreground: 220 25% 92%;
-    --muted: 243 24% 15%;
-    --muted-foreground: 230 18% 72%;
-    --accent: 162 70% 45%;
-    --accent-foreground: 243 42% 8%;
-    --destructive: 0 72% 58%;
+    --background: 222 47% 9%;
+    --foreground: 203 60% 96%;
+    --card: 219 36% 26%;
+    --card-foreground: 203 60% 96%;
+    --popover: 221 51% 16%;
+    --popover-foreground: 203 60% 96%;
+    --primary: 203 71% 89%;
+    --primary-foreground: 221 51% 16%;
+    --secondary: 219 40% 22%;
+    --secondary-foreground: 203 60% 96%;
+    --muted: 221 45% 13%;
+    --muted-foreground: 205 25% 72%;
+    --accent: 43 100% 62%;
+    --accent-foreground: 221 51% 16%;
+    --destructive: 0 64% 55%;
     --destructive-foreground: 0 0% 100%;
-    --border: 243 22% 22%;
-    --input: 243 22% 22%;
-    --ring: 252 90% 72%;
-    --surface-glow: 252 80% 55%;
-    --hero-mid: 243 40% 10%;
-    --hero-deep: 243 48% 5%;
+    --destructive-text: 0 75% 70%;
+    --border: 219 32% 26%;
+    --input: 216 22% 46%;
+    --ring: 203 71% 80%;
+    --sky: 221 51% 16%;
+    --sky-foreground: 203 60% 96%;
+    --perforation: 219 28% 38%;
   }
 
   * {
@@ -73,28 +83,112 @@
   h2,
   h3,
   h4 {
-    @apply font-display tracking-tight;
+    @apply font-display;
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
   }
 }
 
 @layer utilities {
+  /* Old page backgrounds: kept as plain fills until each page is redone. */
   .surface-atmosphere {
-    background:
-      radial-gradient(
-        ellipse 90% 55% at 50% -15%,
-        hsl(var(--surface-glow) / 0.35),
-        transparent 58%
-      ),
-      radial-gradient(ellipse 50% 40% at 0% 20%, hsl(var(--accent) / 0.12), transparent 55%),
-      radial-gradient(ellipse 45% 35% at 100% 10%, hsl(var(--primary) / 0.14), transparent 50%),
-      linear-gradient(180deg, hsl(var(--hero-mid)), hsl(var(--hero-deep)));
+    background-color: hsl(var(--background));
   }
 
   .mesh-grid {
-    background-image:
-      linear-gradient(hsl(var(--foreground) / 0.04) 1px, transparent 1px),
-      linear-gradient(90deg, hsl(var(--foreground) / 0.04) 1px, transparent 1px);
-    background-size: 48px 48px;
-    mask-image: linear-gradient(180deg, black 0%, transparent 85%);
+    display: none;
+  }
+}
+
+@layer components {
+  /*
+   * Boarding pass card: main part on the left, tear-off stub on the right.
+   * The two notches are cut with a mask where the perforation meets the edges.
+   */
+  .pass {
+    --stub: 5.5rem;
+    --notch: 0.5rem;
+    -webkit-mask:
+      radial-gradient(
+          circle at calc(100% - var(--stub)) 0,
+          #0000 var(--notch),
+          #000 calc(var(--notch) + 0.5px)
+        )
+        top / 100% 51% no-repeat,
+      radial-gradient(
+          circle at calc(100% - var(--stub)) 100%,
+          #0000 var(--notch),
+          #000 calc(var(--notch) + 0.5px)
+        )
+        bottom / 100% 51% no-repeat;
+    mask:
+      radial-gradient(
+          circle at calc(100% - var(--stub)) 0,
+          #0000 var(--notch),
+          #000 calc(var(--notch) + 0.5px)
+        )
+        top / 100% 51% no-repeat,
+      radial-gradient(
+          circle at calc(100% - var(--stub)) 100%,
+          #0000 var(--notch),
+          #000 calc(var(--notch) + 0.5px)
+        )
+        bottom / 100% 51% no-repeat;
+  }
+
+  .pass-stub {
+    width: var(--stub);
+    border-left: 2px dashed hsl(var(--perforation));
+  }
+
+  .pass-stamp {
+    transform: rotate(-6deg);
+  }
+
+  .pass-stamp-new {
+    animation: pass-stamp 240ms cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+  }
+
+  /* Wrapper of the card being dragged. Tilts it a little, like a pass picked up. */
+  .pass-lifted {
+    transform: rotate(-3deg);
+    animation: pass-lift 150ms ease-out;
+    filter: drop-shadow(0 14px 18px hsl(221 51% 16% / 0.28));
+  }
+
+  @keyframes pass-stamp {
+    0% {
+      opacity: 0;
+      transform: scale(1.9) rotate(-14deg);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(0.94) rotate(-5deg);
+    }
+    100% {
+      transform: scale(1) rotate(-6deg);
+    }
+  }
+
+  @keyframes pass-lift {
+    from {
+      transform: rotate(0deg);
+    }
+    to {
+      transform: rotate(-3deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pass-stamp-new,
+    .pass-lifted {
+      animation: none;
+    }
+    .pass-lifted {
+      transform: none;
+    }
   }
 }

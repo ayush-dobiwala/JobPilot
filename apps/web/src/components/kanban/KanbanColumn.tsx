@@ -9,9 +9,16 @@ interface KanbanColumnProps {
   label: string;
   applications: Application[];
   onSelect: (application: Application) => void;
+  stampedId?: string | null;
 }
 
-export function KanbanColumn({ status, label, applications, onSelect }: KanbanColumnProps) {
+export function KanbanColumn({
+  status,
+  label,
+  applications,
+  onSelect,
+  stampedId = null,
+}: KanbanColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
 
   return (
@@ -31,7 +38,12 @@ export function KanbanColumn({ status, label, applications, onSelect }: KanbanCo
       <SortableContext items={applications.map((a) => a.id)} strategy={verticalListSortingStrategy}>
         <div className="flex min-h-[200px] flex-1 flex-col gap-2 p-2">
           {applications.map((application) => (
-            <ApplicationCard key={application.id} application={application} onSelect={onSelect} />
+            <ApplicationCard
+              key={application.id}
+              application={application}
+              onSelect={onSelect}
+              stamped={application.id === stampedId}
+            />
           ))}
         </div>
       </SortableContext>

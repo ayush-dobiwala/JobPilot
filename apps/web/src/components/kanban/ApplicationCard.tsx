@@ -1,16 +1,18 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { Application } from "@jobpilot/shared-types";
-import { Building2, GripVertical } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { GripVertical } from "lucide-react";
+import { BoardingPass } from "@/components/kanban/BoardingPass";
 import { cn } from "@/lib/utils";
 
 interface ApplicationCardProps {
   application: Application;
   onSelect: (application: Application) => void;
+  /** The card just moved to this column: stamp the new status on the stub. */
+  stamped?: boolean;
 }
 
-export function ApplicationCard({ application, onSelect }: ApplicationCardProps) {
+export function ApplicationCard({ application, onSelect, stamped = false }: ApplicationCardProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: application.id,
     data: { status: application.status },
@@ -22,35 +24,31 @@ export function ApplicationCard({ application, onSelect }: ApplicationCardProps)
   };
 
   return (
-    <article
-      ref={setNodeRef}
-      style={style}
-      className={cn(
-        "group rounded-lg border border-border bg-card p-3 shadow-sm transition-shadow hover:shadow-md",
-        isDragging && "opacity-60 ring-2 ring-primary",
-      )}
-    >
-      <div className="flex items-start gap-2">
-        <button
-          type="button"
-          className="mt-0.5 cursor-grab text-muted-foreground active:cursor-grabbing"
-          aria-label="Drag application"
-          {...attributes}
-          {...listeners}
-        >
-          <GripVertical className="h-4 w-4" />
-        </button>
-        <button type="button" className="flex-1 text-left" onClick={() => onSelect(application)}>
-          <p className="font-medium leading-snug">{application.roleTitle}</p>
-          <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
-            <Building2 className="h-3.5 w-3.5" />
-            {application.company}
-          </p>
-          {application.matchScore !== null ? (
-            <Badge className="mt-2">{application.matchScore}% match</Badge>
-          ) : null}
-        </button>
-      </div>
+    <article ref={setNodeRef} style={style} className={cn("relative", isDragging && "opacity-30")}>
+      <button
+        type="button"
+        className="block w-full rounded-md text-left"
+        onClick={() => onSelect(application)}
+        aria-label={`${application.roleTitle} at ${application.company}. Open details`}
+      >
+        <BoardingPass
+          role={application.roleTitle}
+          company={application.company}
+          status={application.status}
+          matchScore={application.matchScore}
+          stamped={stamped}
+          className="pl-5"
+        />
+      </button>
+      <button
+        type="button"
+        className="absolute left-0 top-0 flex h-full w-5 cursor-grab items-center justify-center rounded-l-md text-muted-foreground/70 hover:text-foreground active:cursor-grabbing"
+        aria-label={`Drag ${application.roleTitle} to another column`}
+        {...attributes}
+        {...listeners}
+      >
+        <GripVertical className="h-4 w-4" aria-hidden />
+      </button>
     </article>
   );
 }

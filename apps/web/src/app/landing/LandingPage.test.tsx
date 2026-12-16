@@ -12,9 +12,14 @@ describe("LandingPage", () => {
     );
 
     expect(
-      screen.getByRole("heading", { name: /your job search, finally in one calm place/i }),
+      screen.getByRole("heading", { name: /track every job application on one board/i }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /^start free$/i })).toHaveAttribute("href", "/sign-up");
+    for (const link of screen.getAllByRole("link", { name: /^create free account$/i })) {
+      expect(link).toHaveAttribute("href", "/sign-up");
+    }
+    expect(
+      screen.getByRole("heading", { name: /drag a card to another column/i }),
+    ).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /^sign in$/i }).length).toBeGreaterThan(0);
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /^about$/i }).length).toBeGreaterThan(0);
