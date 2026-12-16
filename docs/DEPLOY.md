@@ -100,7 +100,7 @@ CHROME_BIN=/usr/bin/chromium
 
 4. Health: `https://jobpilot-worker.onrender.com/health`
 
-**Note:** Free tier RAM is tight for Chrome. Autofill may be slow or OOM once; scrape (no Chrome) is reliable. For demos, wake the worker first by hitting `/health`.
+**Note:** Reading a job link downloads the page directly and only opens Chrome if you set `JOB_PAGE_USE_BROWSER=1` (Free tier RAM is tight for Chrome). For demos, wake the worker first by hitting `/health`.
 
 ---
 
@@ -155,7 +155,7 @@ VITE_API_URL=https://jobpilot-api.onrender.com
 2. Sign up / sign in
 3. Create an application on Kanban
 4. Match Scorer (uses OpenRouter key on the API)
-5. Automation scrape (wake worker `/health` first if cold)
+5. Add from job link on the Applications page (wake worker `/health` first if cold)
 
 ---
 
@@ -167,7 +167,7 @@ At the top of `README.md`:
 **Live demo:** https://jobpilot-a7i.pages.dev
 ```
 
-Optional: 60-second Loom of Match Scorer + Autofill → link under the demo.
+Optional: 60-second Loom of the board and Match Scorer → link under the demo.
 
 ---
 

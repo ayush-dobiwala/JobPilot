@@ -72,7 +72,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
-Chrome/Chromium is required for Selenium autofill. On macOS, Google Chrome is usually enough (`webdriver-manager` fetches the driver).
+Reading job links downloads the page directly. Chrome/Chromium is only needed if you set `JOB_PAGE_USE_BROWSER=1` (to load pages that need JavaScript) and for the Selenium autofill tests, which are skipped without it.
 
 Demo form: [http://localhost:8000/fixtures/demo-apply.html](http://localhost:8000/fixtures/demo-apply.html)
 

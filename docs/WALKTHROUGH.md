@@ -37,8 +37,9 @@ resumes, subscriptions) have something to point to.
 5. `src/hooks/useCurrentUser.ts` asks Clerk for a token (`getToken()`), then calls `GET /api/me`.
    The result goes into a small shared store, so Dashboard and Billing reuse it instead of
    asking again.
-6. `src/lib/api.ts` → `apiFetch()` adds the header `Authorization: Bearer <token>` and gives up
-   after 12 seconds with a clear "API timed out" message.
+6. `src/lib/api.ts` → `apiRequest()` adds the header `Authorization: Bearer <token>`, turns an
+   error reply into an `ApiError` with the server's message, and gives up after 12 seconds with a
+   clear "API timed out" message.
 
 **On the server (`apps/api`)**
 
