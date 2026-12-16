@@ -12,7 +12,7 @@ import {
 import type { ApplicationStatus } from "@jobpilot/shared-types";
 import { useState, type KeyboardEvent } from "react";
 import { BoardingPass } from "@/components/kanban/BoardingPass";
-import { KANBAN_COLUMNS } from "@/lib/applicationsApi";
+import { KANBAN_COLUMNS } from "@/lib/kanban";
 import { cn } from "@/lib/utils";
 
 interface DemoCard {

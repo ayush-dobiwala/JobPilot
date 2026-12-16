@@ -1,5 +1,5 @@
 import type { ApplicationStatus } from "@jobpilot/shared-types";
-import { KANBAN_COLUMNS } from "@/lib/applicationsApi";
+import { KANBAN_COLUMNS } from "@/lib/kanban";
 import { cn } from "@/lib/utils";
 
 const statusLabel = Object.fromEntries(

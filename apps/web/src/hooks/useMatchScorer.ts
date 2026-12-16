@@ -1,16 +1,21 @@
 import { useAuth } from "@clerk/clerk-react";
 import type { MatchScoreResponse, MatchScoreUsageResponse, Resume } from "@jobpilot/shared-types";
 import { useCallback, useEffect, useState } from "react";
-import { ApiError } from "@/lib/applicationsApi";
-import {
-  createResume,
-  deleteResume,
-  fetchMatchScoreUsage,
-  listResumes,
-  runMatchScore,
-  updateResume,
-  uploadResumeFile,
-} from "@/lib/matchScoreApi";
+import { ApiError, apiRequest } from "@/lib/api";
+
+function getUsage(token: string | null) {
+  return apiRequest<MatchScoreUsageResponse>("/api/match-score/usage", token);
+}
+
+function uploadForm(file: File, label: string, isPrimary: boolean): FormData {
+  const form = new FormData();
+  form.append("file", file);
+  if (label.trim()) {
+    form.append("label", label.trim());
+  }
+  form.append("isPrimary", isPrimary ? "true" : "false");
+  return form;
+}
 
 export function useMatchScorer() {
   const { getToken, isLoaded, isSignedIn } = useAuth();
@@ -23,11 +28,11 @@ export function useMatchScorer() {
   const refresh = useCallback(async () => {
     if (!isLoaded || !isSignedIn) return;
     const token = await getToken();
-    const [resumeRows, usageRow] = await Promise.all([
-      listResumes(token),
-      fetchMatchScoreUsage(token),
+    const [resumeList, usageRow] = await Promise.all([
+      apiRequest<{ data: Resume[] }>("/api/resumes", token),
+      getUsage(token),
     ]);
-    setResumes(resumeRows);
+    setResumes(resumeList.data);
     setUsage(usageRow);
   }, [getToken, isLoaded, isSignedIn]);
 
@@ -41,10 +46,10 @@ export function useMatchScorer() {
     async (parsedText: string, label: string) => {
       try {
         const token = await getToken();
-        const created = await createResume(token, {
-          parsedText,
-          label,
-          isPrimary: resumes.length === 0,
+        const created = await apiRequest<Resume>("/api/resumes", token, {
+          method: "POST",
+          // The first resume a user saves becomes their primary one.
+          body: { parsedText, label, isPrimary: resumes.length === 0 },
         });
         setResumes((prev) => [created, ...prev.filter((row) => row.id !== created.id)]);
         setError(null);
@@ -62,9 +67,9 @@ export function useMatchScorer() {
     async (file: File, label: string) => {
       try {
         const token = await getToken();
-        const created = await uploadResumeFile(token, file, {
-          label,
-          isPrimary: resumes.length === 0,
+        const created = await apiRequest<Resume>("/api/resumes/upload", token, {
+          method: "POST",
+          body: uploadForm(file, label, resumes.length === 0),
         });
         setResumes((prev) => [created, ...prev.filter((row) => row.id !== created.id)]);
         setError(null);
@@ -82,7 +87,10 @@ export function useMatchScorer() {
     async (id: string, label: string) => {
       try {
         const token = await getToken();
-        const updated = await updateResume(token, id, { label });
+        const updated = await apiRequest<Resume>(`/api/resumes/${id}`, token, {
+          method: "PATCH",
+          body: { label },
+        });
         setResumes((prev) => prev.map((row) => (row.id === id ? updated : row)));
         setError(null);
         return updated;
@@ -99,7 +107,7 @@ export function useMatchScorer() {
     async (id: string) => {
       const token = await getToken();
       try {
-        await deleteResume(token, id);
+        await apiRequest(`/api/resumes/${id}`, token, { method: "DELETE" });
         setResumes((prev) => prev.filter((row) => row.id !== id));
         setError(null);
       } catch (err) {
@@ -117,10 +125,12 @@ export function useMatchScorer() {
       setResult(null);
       try {
         const token = await getToken();
-        const score = await runMatchScore(token, { resumeId, jobDescription });
+        const score = await apiRequest<MatchScoreResponse>("/api/match-score", token, {
+          method: "POST",
+          body: { resumeId, jobDescription },
+        });
         setResult(score);
-        const usageRow = await fetchMatchScoreUsage(token);
-        setUsage(usageRow);
+        setUsage(await getUsage(token));
       } catch (err) {
         if (err instanceof ApiError && err.status === 402) {
           setError("Free tier limit reached (5 scans/month). Upgrade to Pro for unlimited scans.");

@@ -14,7 +14,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { listApplicationEvents } from "@/lib/applicationsApi";
+import { apiRequest } from "@/lib/api";
 
 interface ApplicationDetailDialogProps {
   application: Application | null;
@@ -47,8 +47,11 @@ export function ApplicationDetailDialog({
     void (async () => {
       try {
         const token = await getToken();
-        const rows = await listApplicationEvents(token, application.id);
-        setEvents(rows);
+        const body = await apiRequest<{ data: ApplicationEvent[] }>(
+          `/api/applications/${application.id}/events`,
+          token,
+        );
+        setEvents(body.data);
       } catch {
         setEvents([]);
       } finally {

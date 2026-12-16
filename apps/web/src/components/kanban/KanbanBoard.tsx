@@ -11,7 +11,7 @@ import type { Application, ApplicationStatus } from "@jobpilot/shared-types";
 import { useMemo, useState } from "react";
 import { ApplicationCard } from "@/components/kanban/ApplicationCard";
 import { KanbanColumn } from "@/components/kanban/KanbanColumn";
-import { KANBAN_COLUMNS, groupApplicationsByStatus } from "@/lib/applicationsApi";
+import { KANBAN_COLUMNS, groupApplicationsByStatus } from "@/lib/kanban";
 import { isApplicationStatus } from "@jobpilot/shared-types";
 
 interface KanbanBoardProps {

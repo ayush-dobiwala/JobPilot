@@ -2,7 +2,7 @@ import { useAuth } from "@clerk/clerk-react";
 import type { User } from "@jobpilot/shared-types";
 import { useEffect } from "react";
 import { create } from "zustand";
-import { apiFetch } from "@/lib/api";
+import { apiRequest } from "@/lib/api";
 
 type Status = "idle" | "loading" | "ready" | "error";
 
@@ -33,13 +33,7 @@ const useCurrentUserStore = create<CurrentUserState>((set, get) => ({
         return;
       }
 
-      const response = await apiFetch("/api/me", token);
-      if (!response.ok) {
-        set({ user: null, status: "error", errorMessage: `API error ${response.status}` });
-        return;
-      }
-
-      const user = (await response.json()) as User;
+      const user = await apiRequest<User>("/api/me", token);
       set({ user, status: "ready" });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not reach the API";

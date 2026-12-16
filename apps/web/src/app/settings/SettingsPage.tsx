@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { fetchProfile, updateProfile } from "@/lib/platformApi";
+import { apiRequest } from "@/lib/api";
 
 export function SettingsPage() {
   const { getToken, isLoaded, isSignedIn } = useAuth();
@@ -36,7 +36,7 @@ export function SettingsPage() {
         if (!token) {
           return;
         }
-        const data = await fetchProfile(token);
+        const data = await apiRequest<Profile | null>("/api/profile", token);
         if (cancelled) {
           return;
         }
@@ -71,12 +71,15 @@ export function SettingsPage() {
       if (!token) {
         throw new Error("Not signed in");
       }
-      const updated = await updateProfile(token, {
-        phone: phone || null,
-        location: location || null,
-        linkedinUrl: linkedinUrl || null,
-        portfolioUrl: portfolioUrl || null,
-        workAuthStatus: workAuthStatus || null,
+      const updated = await apiRequest<Profile>("/api/profile", token, {
+        method: "PUT",
+        body: {
+          phone: phone || null,
+          location: location || null,
+          linkedinUrl: linkedinUrl || null,
+          portfolioUrl: portfolioUrl || null,
+          workAuthStatus: workAuthStatus || null,
+        },
       });
       setProfile(updated);
       setSaved(true);

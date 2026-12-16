@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupApplicationsByStatus } from "./applicationsApi.js";
+import { groupApplicationsByStatus } from "./kanban.js";
 import type { Application } from "@jobpilot/shared-types";
 
 const sample = (status: Application["status"], id: string): Application => ({
