@@ -94,7 +94,6 @@ cd apps/api && bun run db:migrate
 3. Env:
 
 ```text
-REDIS_URL=...same Upstash...
 WORKER_INTERNAL_URL=https://jobpilot-worker.onrender.com
 CHROME_BIN=/usr/bin/chromium
 ```

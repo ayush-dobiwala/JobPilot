@@ -1,4 +1,4 @@
-"""FastAPI entrypoint for scrape, autofill, and queue-driven automation."""
+"""FastAPI entrypoint for job page scraping and form autofill."""
 
 from pathlib import Path
 

@@ -1,7 +1,5 @@
 """Autofill integration tests via FastAPI TestClient and optional real Selenium."""
 
-from unittest.mock import patch
-
 import pytest
 from app.main import app
 from app.selenium_driver import can_create_driver
@@ -77,19 +75,3 @@ def test_confirm_submit_demo_form(demo_apply_http_url: str) -> None:
     assert response.status_code == 200
     body = response.json()
     assert any(log["step"] == "submit" for log in body["logs"])
-
-
-def test_queue_consumer_dispatches_to_local_handler() -> None:
-    from app.queue_consumer import handle_payload
-
-    with patch("app.queue_consumer.httpx.post") as mock_post:
-        mock_post.return_value.json.return_value = {"jobs": [], "logs": []}
-        mock_post.return_value.raise_for_status.return_value = None
-        result = handle_payload(
-            "http://localhost:8000",
-            {"action": "scrape", "payload": {"query": "react", "url": None}},
-        )
-
-    assert result == {"jobs": [], "logs": []}
-    mock_post.assert_called_once()
-    assert mock_post.call_args.args[0] == "http://localhost:8000/scrape"
