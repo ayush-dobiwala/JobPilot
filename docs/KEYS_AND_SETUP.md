@@ -72,26 +72,7 @@ Often **not available** anymore; console may require a card. You do **not** need
 
 ---
 
-## 2. Redis (automation queue)
-
-1. Install Docker Desktop if needed
-2. From repo root:
-
-```bash
-docker compose up -d
-```
-
-3. In `.env`:
-
-```env
-REDIS_URL=redis://localhost:6379
-```
-
-If Redis is missing, the API falls back to an in-process memory queue (fine for solo testing).
-
----
-
-## 3. Python worker
+## 2. Python worker
 
 ```bash
 cd apps/worker
@@ -113,7 +94,7 @@ WORKER_INTERNAL_URL=http://localhost:8000
 
 ---
 
-## 4. Stripe (billing / Pro plan)
+## 3. Stripe (billing / Pro plan)
 
 ### Create account + keys
 
@@ -154,7 +135,7 @@ Checkout test card: `4242 4242 4242 4242`, any future expiry, any CVC.
 
 ---
 
-## 5. Clerk (refresher)
+## 4. Clerk (refresher)
 
 Already set for you. For a new machine:
 
@@ -165,7 +146,7 @@ Already set for you. For a new machine:
 
 ---
 
-## 6. Supabase (refresher)
+## 5. Supabase (refresher)
 
 1. Project Settings → API → Project URL → `SUPABASE_URL`
 2. Service role key → `SUPABASE_SERVICE_ROLE_KEY`
@@ -173,12 +154,11 @@ Already set for you. For a new machine:
 
 ---
 
-## 7. Run everything locally
+## 6. Run everything locally
 
 Terminal A:
 
 ```bash
-docker compose up -d
 bun install
 bun run --filter @jobpilot/api db:migrate
 bun run --filter @jobpilot/api dev
@@ -200,7 +180,7 @@ Open [http://localhost:5173](http://localhost:5173).
 
 ---
 
-## 8. Deploy (Step 11 checklist)
+## 7. Deploy (Step 11 checklist)
 
 Suggested free/cheap stack:
 
@@ -209,7 +189,6 @@ Suggested free/cheap stack:
 | Web | Vercel / Netlify / Cloudflare Pages |
 | API | Railway / Fly.io / Render |
 | Worker | Railway / Fly.io (needs Chrome) |
-| Redis | Upstash or Railway Redis |
 | Postgres | Supabase (already) |
 
 1. Create projects on each host

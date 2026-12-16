@@ -23,4 +23,4 @@ All routes except `/health` and `/api/webhooks/*` require `Authorization: Bearer
 | DELETE | `/api/applications/:id` | |
 | GET | `/api/applications/:id/events` | |
 
-`GET /api/me` returns the provisioned `users` row for the current Clerk JWT (404 until the webhook runs).
+`GET /api/me` returns the `users` row for the current Clerk token. If the row doesn't exist yet, it copies the user's name and email from Clerk first.

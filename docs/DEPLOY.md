@@ -8,7 +8,6 @@ What *is* free and portfolio-quality:
 | Web (Vite SPA) | **Cloudflare Pages** | `https://jobpilot-xxxx.pages.dev` |
 | API (Bun) | **Render** free web service | `https://jobpilot-api.onrender.com` |
 | Worker (Python+Chrome) | **Render** free Docker | `https://jobpilot-worker.onrender.com` |
-| Redis | **Upstash** free | redis URL in dashboard |
 | Postgres | **Supabase** (you already have) | unchanged |
 
 Cold starts on Render free: first request after idle can take ~30–60s. Fine for demos; say “spinning up” once.
@@ -31,15 +30,7 @@ git pull origin main
 
 ---
 
-## 1. Upstash Redis (free)
-
-1. Go to [https://upstash.com](https://upstash.com) → Sign up (GitHub OK)
-2. **Create database** → region close to you → Free
-3. Copy **Redis URL** (`rediss://...`) → save as `REDIS_URL`
-
----
-
-## 2. Deploy API on Render
+## 1. Deploy API on Render
 
 1. [https://render.com](https://render.com) → Sign up with GitHub
 2. **New +** → **Web Service** → connect **JobPilot** repo
@@ -66,7 +57,6 @@ CLERK_PUBLISHABLE_KEY=...
 CLERK_WEBHOOK_SIGNING_SECRET=...   # update webhook URL after API is live
 SUPABASE_URL=...
 SUPABASE_SERVICE_ROLE_KEY=...
-REDIS_URL=...                      # Upstash
 OPENAI_API_KEY=...
 OPENAI_MODEL=openai/gpt-4o-mini
 MOCK_MATCH_SCORER=false
@@ -88,7 +78,7 @@ cd apps/api && bun run db:migrate
 
 ---
 
-## 3. Deploy Worker on Render
+## 2. Deploy Worker on Render
 
 1. **New +** → **Web Service** → same repo
 2. Settings:
@@ -115,7 +105,7 @@ CHROME_BIN=/usr/bin/chromium
 
 ---
 
-## 4. Deploy Web on Cloudflare Pages (free domain-ish URL)
+## 3. Deploy Web on Cloudflare Pages (free domain-ish URL)
 
 1. [https://dash.cloudflare.com](https://dash.cloudflare.com) → Sign up
 2. **Workers & Pages** → **Create** → **Pages** → **Connect to Git** → JobPilot
@@ -148,7 +138,7 @@ VITE_API_URL=https://jobpilot-api.onrender.com
 
 ---
 
-## 5. Point Clerk at production
+## 4. Point Clerk at production
 
 1. [Clerk Dashboard](https://dashboard.clerk.com) → your app
 2. **Domains** / allowed origins: add `https://<project>.pages.dev`
@@ -160,7 +150,7 @@ VITE_API_URL=https://jobpilot-api.onrender.com
 
 ---
 
-## 6. Smoke test production
+## 5. Smoke test production
 
 1. Open `https://<project>.pages.dev`
 2. Sign up / sign in
@@ -170,7 +160,7 @@ VITE_API_URL=https://jobpilot-api.onrender.com
 
 ---
 
-## 7. Put the demo link in README
+## 6. Put the demo link in README
 
 At the top of `README.md`:
 
