@@ -8,7 +8,6 @@ What *is* free and portfolio-quality:
 | Web (Vite SPA) | **Cloudflare Pages** | `https://jobpilot-xxxx.pages.dev` |
 | API (Bun) | **Render** free web service | `https://jobpilot-api.onrender.com` |
 | Worker (Python+Chrome) | **Render** free Docker | `https://jobpilot-worker.onrender.com` |
-| Redis | **Upstash** free | redis URL in dashboard |
 | Postgres | **Supabase** (you already have) | unchanged |
 
 Cold starts on Render free: first request after idle can take ~30–60s. Fine for demos; say “spinning up” once.
@@ -31,15 +30,7 @@ git pull origin main
 
 ---
 
-## 1. Upstash Redis (free)
-
-1. Go to [https://upstash.com](https://upstash.com) → Sign up (GitHub OK)
-2. **Create database** → region close to you → Free
-3. Copy **Redis URL** (`rediss://...`) → save as `REDIS_URL`
-
----
-
-## 2. Deploy API on Render
+## 1. Deploy API on Render
 
 1. [https://render.com](https://render.com) → Sign up with GitHub
 2. **New +** → **Web Service** → connect **JobPilot** repo
@@ -66,7 +57,6 @@ CLERK_PUBLISHABLE_KEY=...
 CLERK_WEBHOOK_SIGNING_SECRET=...   # update webhook URL after API is live
 SUPABASE_URL=...
 SUPABASE_SERVICE_ROLE_KEY=...
-REDIS_URL=...                      # Upstash
 OPENAI_API_KEY=...
 OPENAI_MODEL=openai/gpt-4o-mini
 MOCK_MATCH_SCORER=false
@@ -88,7 +78,7 @@ cd apps/api && bun run db:migrate
 
 ---
 
-## 3. Deploy Worker on Render
+## 2. Deploy Worker on Render
 
 1. **New +** → **Web Service** → same repo
 2. Settings:
@@ -104,18 +94,17 @@ cd apps/api && bun run db:migrate
 3. Env:
 
 ```text
-REDIS_URL=...same Upstash...
 WORKER_INTERNAL_URL=https://jobpilot-worker.onrender.com
 CHROME_BIN=/usr/bin/chromium
 ```
 
 4. Health: `https://jobpilot-worker.onrender.com/health`
 
-**Note:** Free tier RAM is tight for Chrome. Autofill may be slow or OOM once; scrape (no Chrome) is reliable. For demos, wake the worker first by hitting `/health`.
+**Note:** Reading a job link downloads the page directly and only opens Chrome if you set `JOB_PAGE_USE_BROWSER=1` (Free tier RAM is tight for Chrome). For demos, wake the worker first by hitting `/health`.
 
 ---
 
-## 4. Deploy Web on Cloudflare Pages (free domain-ish URL)
+## 3. Deploy Web on Cloudflare Pages (free domain-ish URL)
 
 1. [https://dash.cloudflare.com](https://dash.cloudflare.com) → Sign up
 2. **Workers & Pages** → **Create** → **Pages** → **Connect to Git** → JobPilot
@@ -148,7 +137,7 @@ VITE_API_URL=https://jobpilot-api.onrender.com
 
 ---
 
-## 5. Point Clerk at production
+## 4. Point Clerk at production
 
 1. [Clerk Dashboard](https://dashboard.clerk.com) → your app
 2. **Domains** / allowed origins: add `https://<project>.pages.dev`
@@ -160,17 +149,17 @@ VITE_API_URL=https://jobpilot-api.onrender.com
 
 ---
 
-## 6. Smoke test production
+## 5. Smoke test production
 
 1. Open `https://<project>.pages.dev`
 2. Sign up / sign in
 3. Create an application on Kanban
 4. Match Scorer (uses OpenRouter key on the API)
-5. Automation scrape (wake worker `/health` first if cold)
+5. Add from job link on the Applications page (wake worker `/health` first if cold)
 
 ---
 
-## 7. Put the demo link in README
+## 6. Put the demo link in README
 
 At the top of `README.md`:
 
@@ -178,7 +167,7 @@ At the top of `README.md`:
 **Live demo:** https://jobpilot-a7i.pages.dev
 ```
 
-Optional: 60-second Loom of Match Scorer + Autofill → link under the demo.
+Optional: 60-second Loom of the board and Match Scorer → link under the demo.
 
 ---
 

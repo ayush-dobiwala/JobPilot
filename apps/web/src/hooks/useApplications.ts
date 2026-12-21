@@ -2,15 +2,20 @@ import { useAuth } from "@clerk/clerk-react";
 import type {
   Application,
   CreateApplicationRequest,
+  ListApplicationsResponse,
   UpdateApplicationRequest,
 } from "@jobpilot/shared-types";
 import { useCallback, useEffect, useState } from "react";
-import {
-  createApplication,
-  deleteApplication,
-  listApplications,
-  updateApplication,
-} from "@/lib/applicationsApi";
+import { apiRequest } from "@/lib/api";
+
+/** The board shows everything on one page, so ask for up to 100 cards. */
+function listPath(search: string): string {
+  const params = new URLSearchParams({ page: "1", pageSize: "100" });
+  if (search) {
+    params.set("search", search);
+  }
+  return `/api/applications?${params.toString()}`;
+}
 
 export function useApplications(search: string) {
   const { getToken, isLoaded, isSignedIn } = useAuth();
@@ -26,8 +31,7 @@ export function useApplications(search: string) {
     setError(null);
     try {
       const token = await getToken();
-      const trimmed = search.trim();
-      const result = await listApplications(token, trimmed === "" ? {} : { search: trimmed });
+      const result = await apiRequest<ListApplicationsResponse>(listPath(search.trim()), token);
       setApplications(result.data);
       setStatus("ready");
     } catch (err) {
@@ -43,7 +47,10 @@ export function useApplications(search: string) {
   const add = useCallback(
     async (input: CreateApplicationRequest) => {
       const token = await getToken();
-      const created = await createApplication(token, input);
+      const created = await apiRequest<Application>("/api/applications", token, {
+        method: "POST",
+        body: input,
+      });
       setApplications((prev) => [created, ...prev]);
       return created;
     },
@@ -53,7 +60,10 @@ export function useApplications(search: string) {
   const update = useCallback(
     async (id: string, input: UpdateApplicationRequest) => {
       const token = await getToken();
-      const updated = await updateApplication(token, id, input);
+      const updated = await apiRequest<Application>(`/api/applications/${id}`, token, {
+        method: "PATCH",
+        body: input,
+      });
       setApplications((prev) => prev.map((row) => (row.id === id ? updated : row)));
       return updated;
     },
@@ -63,7 +73,7 @@ export function useApplications(search: string) {
   const remove = useCallback(
     async (id: string) => {
       const token = await getToken();
-      await deleteApplication(token, id);
+      await apiRequest(`/api/applications/${id}`, token, { method: "DELETE" });
       setApplications((prev) => prev.filter((row) => row.id !== id));
     },
     [getToken],

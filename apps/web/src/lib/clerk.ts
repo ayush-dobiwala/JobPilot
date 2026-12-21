@@ -50,6 +50,3 @@ export function getClerkAppearance(theme: Theme) {
     },
   } as const;
 }
-
-/** @deprecated Prefer getClerkAppearance(theme) so light/dark menus stay readable. */
-export const clerkAppearance = getClerkAppearance("dark");

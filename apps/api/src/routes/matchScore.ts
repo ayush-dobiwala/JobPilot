@@ -1,64 +1,75 @@
+// Match Scorer: scores a saved resume against a job description, within the monthly free limit.
+import { FREE_TIER_MATCH_SCORES_PER_MONTH } from "@jobpilot/shared-types";
+import { and, count, eq, gte } from "drizzle-orm";
 import { Hono } from "hono";
-import {
-  MatchScoreLimitError,
-  ResumeNotFoundError,
-  type MatchScoreStore,
-} from "../services/matchScore.js";
-import type { AppEnv } from "../types.js";
+import { HTTPException } from "hono/http-exception";
+import { z } from "zod";
+import { db } from "../db/client.js";
+import { matchScoreRuns, resumes, users } from "../db/schema.js";
+import { readJson, type AppEnv } from "../http.js";
+import { scoreResume, type ScoreResult } from "../matchScorer.js";
 
-function parseMatchBody(body: unknown): { resumeId: string; jobDescription: string } | null {
-  if (typeof body !== "object" || body === null) {
-    return null;
-  }
-  const record = body as Record<string, unknown>;
-  if (typeof record.resumeId !== "string" || record.resumeId === "") {
-    return null;
-  }
-  if (typeof record.jobDescription !== "string" || record.jobDescription.trim() === "") {
-    return null;
-  }
-  return { resumeId: record.resumeId, jobDescription: record.jobDescription.trim() };
+const requestBody = z.object({
+  resumeId: z.string().min(1),
+  jobDescription: z.string().trim().min(1),
+});
+
+/** Free users get a few scores per calendar month (UTC); Pro is unlimited. */
+async function getUsage(userId: string) {
+  const [user] = await db.select({ plan: users.plan }).from(users).where(eq(users.id, userId));
+  const plan = user?.plan ?? "free";
+  const now = new Date();
+  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  const [usage] = await db
+    .select({ value: count() })
+    .from(matchScoreRuns)
+    .where(and(eq(matchScoreRuns.userId, userId), gte(matchScoreRuns.createdAt, monthStart)));
+  return {
+    used: usage?.value ?? 0,
+    limit: plan === "pro" ? null : FREE_TIER_MATCH_SCORES_PER_MONTH,
+    plan,
+  };
 }
 
-export function createMatchScoreRouter(store: MatchScoreStore): Hono<AppEnv> {
-  const router = new Hono<AppEnv>();
+export const matchScoreRoutes = new Hono<AppEnv>();
 
-  router.get("/usage", async (c) => {
-    const usage = await store.getUsage(c.get("clerkUserId"));
-    return c.json(usage);
+matchScoreRoutes.get("/usage", async (c) => {
+  return c.json(await getUsage(c.get("userId")));
+});
+
+matchScoreRoutes.post("/", async (c) => {
+  const body = await readJson(c, requestBody).catch(() => {
+    throw new HTTPException(400, { message: "resumeId and jobDescription are required" });
   });
+  const userId = c.get("userId");
 
-  router.post("/", async (c) => {
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Invalid JSON body" }, 400);
-    }
-    const parsed = parseMatchBody(body);
-    if (!parsed) {
-      return c.json({ error: "resumeId and jobDescription are required" }, 400);
-    }
+  const usage = await getUsage(userId);
+  if (usage.limit !== null && usage.used >= usage.limit) {
+    throw new HTTPException(402, { message: "Free tier match score limit reached for this month" });
+  }
 
-    try {
-      const result = await store.score(
-        c.get("clerkUserId"),
-        parsed.resumeId,
-        parsed.jobDescription,
-      );
-      return c.json(result);
-    } catch (error) {
-      if (error instanceof MatchScoreLimitError) {
-        return c.json({ error: error.message }, 402);
-      }
-      if (error instanceof ResumeNotFoundError) {
-        return c.json({ error: error.message }, 404);
-      }
-      const message = error instanceof Error ? error.message : "Match score failed";
-      console.error("match-score failed:", message);
-      return c.json({ error: message }, 502);
-    }
+  const [resume] = await db
+    .select()
+    .from(resumes)
+    .where(and(eq(resumes.id, body.resumeId), eq(resumes.userId, userId)));
+  if (!resume?.parsedText?.trim()) {
+    throw new HTTPException(404, { message: "Resume not found" });
+  }
+
+  let result: ScoreResult;
+  try {
+    result = await scoreResume(resume.parsedText, body.jobDescription);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Match score failed";
+    console.error("match-score failed:", message);
+    throw new HTTPException(502, { message });
+  }
+
+  await db.insert(matchScoreRuns).values({
+    userId,
+    resumeId: resume.id,
+    jobDescription: body.jobDescription,
+    ...result,
   });
-
-  return router;
-}
+  return c.json(result);
+});

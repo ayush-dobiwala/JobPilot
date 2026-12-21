@@ -1,164 +1,137 @@
+// Saved resumes: paste text or upload a PDF/Word file, rename, pick a primary one, delete.
+import { and, desc, eq } from "drizzle-orm";
 import { Hono } from "hono";
-import { extractResumeText, ResumeParseError } from "../lib/resumeParse.js";
-import { buildUploadStoragePath, type ResumeStore } from "../services/resumes.js";
-import type { AppEnv } from "../types.js";
+import { HTTPException } from "hono/http-exception";
+import { z } from "zod";
+import { db } from "../db/client.js";
+import { resumes } from "../db/schema.js";
+import { readJson, type AppEnv } from "../http.js";
+import { extractResumeText } from "../resumeText.js";
 
-function parseCreateBody(
-  body: unknown,
-): { parsedText: string; label?: string; isPrimary?: boolean } | null {
-  if (typeof body !== "object" || body === null) {
-    return null;
-  }
-  const record = body as Record<string, unknown>;
-  if (typeof record.parsedText !== "string" || record.parsedText.trim() === "") {
-    return null;
-  }
-  const result: { parsedText: string; label?: string; isPrimary?: boolean } = {
-    parsedText: record.parsedText.trim(),
-  };
-  if (typeof record.label === "string" && record.label.trim() !== "") {
-    result.label = record.label.trim();
-  }
-  if (typeof record.isPrimary === "boolean") {
-    result.isPrimary = record.isPrimary;
-  }
-  return result;
+const createBody = z.object({
+  parsedText: z.string({ error: "parsedText is required" }).trim().min(1, "parsedText is required"),
+  label: z.string().optional(),
+  isPrimary: z.boolean().optional(),
+});
+
+const updateBody = z
+  .object({ label: z.string().optional(), isPrimary: z.boolean().optional() })
+  .refine((body) => Object.keys(body).length > 0, "label or isPrimary is required");
+
+function cleanLabel(label: string | undefined, fallback: string): string {
+  return label?.trim().slice(0, 120) || fallback;
 }
 
-function parseUpdateBody(body: unknown): { label?: string; isPrimary?: boolean } | null {
-  if (typeof body !== "object" || body === null) {
-    return null;
-  }
-  const record = body as Record<string, unknown>;
-  const result: { label?: string; isPrimary?: boolean } = {};
-  if (typeof record.label === "string") {
-    result.label = record.label.trim();
-  }
-  if (typeof record.isPrimary === "boolean") {
-    result.isPrimary = record.isPrimary;
-  }
-  if (result.label === undefined && result.isPrimary === undefined) {
-    return null;
-  }
-  return result;
+/** Only one resume can be primary, so clear the flag on the others first. */
+async function clearPrimary(userId: string) {
+  await db.update(resumes).set({ isPrimary: false }).where(eq(resumes.userId, userId));
 }
 
-export function createResumesRouter(store: ResumeStore): Hono<AppEnv> {
-  const router = new Hono<AppEnv>();
-
-  router.get("/", async (c) => {
-    const rows = await store.list(c.get("clerkUserId"));
-    return c.json({ data: rows });
-  });
-
-  router.post("/", async (c) => {
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Invalid JSON body" }, 400);
-    }
-    const parsed = parseCreateBody(body);
-    if (!parsed) {
-      return c.json({ error: "parsedText is required" }, 400);
-    }
-    try {
-      const created = await store.create(c.get("clerkUserId"), parsed);
-      return c.json(created, 201);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to save resume";
-      return c.json({ error: message }, 500);
-    }
-  });
-
-  router.post("/upload", async (c) => {
-    let form: FormData;
-    try {
-      form = await c.req.formData();
-    } catch {
-      return c.json({ error: "Expected multipart form upload" }, 400);
-    }
-
-    const file = form.get("file");
-    if (!(file instanceof Blob)) {
-      return c.json({ error: "file is required (PDF or Word .docx)" }, 400);
-    }
-    const filename =
-      file instanceof File && file.name.trim() !== ""
-        ? file.name
-        : typeof (file as { name?: unknown }).name === "string" &&
-            (file as { name: string }).name.trim() !== ""
-          ? (file as { name: string }).name
-          : "resume.pdf";
-
-    const labelRaw = form.get("label");
-    const label =
-      typeof labelRaw === "string" && labelRaw.trim() !== "" ? labelRaw.trim() : undefined;
-
-    const isPrimaryRaw = form.get("isPrimary");
-    const isPrimary =
-      typeof isPrimaryRaw === "string" && (isPrimaryRaw === "true" || isPrimaryRaw === "1");
-
-    let parsedText: string;
-    try {
-      const buffer = Buffer.from(await file.arrayBuffer());
-      parsedText = await extractResumeText(filename, buffer);
-    } catch (error) {
-      if (error instanceof ResumeParseError) {
-        return c.json({ error: error.message }, 400);
-      }
-      const message = error instanceof Error ? error.message : "Failed to parse resume";
-      return c.json({ error: message }, 400);
-    }
-
-    try {
-      const userId = c.get("clerkUserId");
-      const id = crypto.randomUUID();
-      const fallbackLabel = filename.replace(/\.[^.]+$/, "") || "Uploaded resume";
-      const created = await store.create(userId, {
-        id,
-        parsedText,
-        label: label ?? fallbackLabel,
-        isPrimary,
-        storagePath: buildUploadStoragePath(userId, id, filename),
-      });
-      return c.json(created, 201);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to save resume";
-      return c.json({ error: message }, 500);
-    }
-  });
-
-  router.patch("/:id", async (c) => {
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "Invalid JSON body" }, 400);
-    }
-    const parsed = parseUpdateBody(body);
-    if (!parsed) {
-      return c.json({ error: "label or isPrimary is required" }, 400);
-    }
-    const updated = await store.update(c.get("clerkUserId"), c.req.param("id"), parsed);
-    if (!updated) {
-      return c.json({ error: "Resume not found" }, 404);
-    }
-    return c.json(updated);
-  });
-
-  router.delete("/:id", async (c) => {
-    try {
-      const ok = await store.delete(c.get("clerkUserId"), c.req.param("id"));
-      if (!ok) {
-        return c.json({ error: "Resume not found" }, 404);
-      }
-      return c.json({ ok: true });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to delete resume";
-      return c.json({ error: message }, 500);
-    }
-  });
-
-  return router;
+async function saveResume(
+  userId: string,
+  resume: {
+    id: string;
+    parsedText: string;
+    label: string;
+    isPrimary: boolean;
+    storagePath: string;
+  },
+) {
+  if (resume.isPrimary) {
+    await clearPrimary(userId);
+  }
+  const [row] = await db
+    .insert(resumes)
+    .values({ ...resume, userId })
+    .returning();
+  return row;
 }
+
+export const resumeRoutes = new Hono<AppEnv>();
+
+resumeRoutes.get("/", async (c) => {
+  const rows = await db
+    .select()
+    .from(resumes)
+    .where(eq(resumes.userId, c.get("userId")))
+    .orderBy(desc(resumes.isPrimary), desc(resumes.uploadedAt));
+  return c.json({ data: rows });
+});
+
+resumeRoutes.post("/", async (c) => {
+  const body = await readJson(c, createBody);
+  const id = crypto.randomUUID();
+  const resume = await saveResume(c.get("userId"), {
+    id,
+    parsedText: body.parsedText,
+    label: cleanLabel(body.label, "My resume"),
+    isPrimary: body.isPrimary ?? false,
+    storagePath: `inline/${id}`,
+  });
+  return c.json(resume, 201);
+});
+
+resumeRoutes.post("/upload", async (c) => {
+  const form = await c.req.formData().catch(() => {
+    throw new HTTPException(400, { message: "Expected multipart form upload" });
+  });
+  const file = form.get("file");
+  if (!(file instanceof File)) {
+    throw new HTTPException(400, { message: "file is required (PDF or Word .docx)" });
+  }
+
+  const parsedText = await extractResumeText(file);
+  const userId = c.get("userId");
+  const id = crypto.randomUUID();
+  const fileName = file.name || "resume.pdf";
+  const label = form.get("label");
+  const safeName = fileName.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 120);
+
+  const resume = await saveResume(userId, {
+    id,
+    parsedText,
+    label: cleanLabel(
+      typeof label === "string" ? label : undefined,
+      fileName.replace(/\.[^.]+$/, "") || "Uploaded resume",
+    ),
+    isPrimary: ["true", "1"].includes(String(form.get("isPrimary"))),
+    storagePath: `upload/${userId}/${id}-${safeName}`,
+  });
+  return c.json(resume, 201);
+});
+
+resumeRoutes.patch("/:id", async (c) => {
+  const body = await readJson(c, updateBody);
+  const userId = c.get("userId");
+  const id = c.req.param("id");
+  const own = and(eq(resumes.id, id), eq(resumes.userId, userId));
+
+  const [existing] = await db.select().from(resumes).where(own);
+  if (!existing) {
+    throw new HTTPException(404, { message: "Resume not found" });
+  }
+  if (body.isPrimary) {
+    await clearPrimary(userId);
+  }
+  const [row] = await db
+    .update(resumes)
+    .set({
+      ...(body.label !== undefined && { label: cleanLabel(body.label, existing.label) }),
+      ...(body.isPrimary !== undefined && { isPrimary: body.isPrimary }),
+    })
+    .where(own)
+    .returning();
+  return c.json(row);
+});
+
+// Past match scores keep their row; the database sets their resume_id to null.
+resumeRoutes.delete("/:id", async (c) => {
+  const deleted = await db
+    .delete(resumes)
+    .where(and(eq(resumes.id, c.req.param("id")), eq(resumes.userId, c.get("userId"))))
+    .returning({ id: resumes.id });
+  if (deleted.length === 0) {
+    throw new HTTPException(404, { message: "Resume not found" });
+  }
+  return c.json({ ok: true });
+});

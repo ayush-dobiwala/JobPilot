@@ -1,95 +1,61 @@
 import { useAuth } from "@clerk/clerk-react";
 import type { User } from "@jobpilot/shared-types";
-import { useEffect, useState } from "react";
-import { apiFetch, ApiTimeoutError } from "@/lib/api";
+import { useEffect } from "react";
+import { create } from "zustand";
+import { apiRequest } from "@/lib/api";
 
-type Status = "idle" | "loading" | "ready" | "missing" | "error";
+type Status = "idle" | "loading" | "ready" | "error";
 
-type CacheSnapshot = {
+interface CurrentUserState {
   user: User | null;
   status: Status;
   errorMessage: string | null;
-};
-
-let cache: CacheSnapshot = { user: null, status: "idle", errorMessage: null };
-let inflight: Promise<CacheSnapshot> | null = null;
-const listeners = new Set<() => void>();
-
-function emit() {
-  for (const listener of listeners) {
-    listener();
-  }
+  load: (getToken: () => Promise<string | null>) => Promise<void>;
 }
 
-async function loadUser(getToken: () => Promise<string | null>): Promise<CacheSnapshot> {
-  if (cache.status === "ready" && cache.user) {
-    return cache;
-  }
-  if (inflight) {
-    return inflight;
-  }
+// One shared copy, so the app shell, Dashboard and Billing make a single /api/me request between them.
+const useCurrentUserStore = create<CurrentUserState>((set, get) => ({
+  user: null,
+  status: "idle",
+  errorMessage: null,
 
-  inflight = (async () => {
-    cache = { ...cache, status: "loading", errorMessage: null };
-    emit();
+  load: async (getToken) => {
+    const { status } = get();
+    if (status === "loading" || status === "ready") {
+      return;
+    }
+
+    set({ status: "loading", errorMessage: null });
     try {
       const token = await getToken();
       if (!token) {
-        cache = { user: null, status: "error", errorMessage: "Not signed in" };
-        return cache;
+        set({ user: null, status: "error", errorMessage: "Not signed in" });
+        return;
       }
-      const response = await apiFetch("/api/me", token);
-      if (response.ok) {
-        const body = (await response.json()) as User;
-        cache = { user: body, status: "ready", errorMessage: null };
-        return cache;
-      }
-      cache = {
-        user: null,
-        status: response.status === 404 ? "missing" : "error",
-        errorMessage: response.status === 404 ? null : `API error ${response.status}`,
-      };
-      return cache;
+
+      const user = await apiRequest<User>("/api/me", token);
+      set({ user, status: "ready" });
     } catch (error) {
-      const message =
-        error instanceof ApiTimeoutError
-          ? error.message
-          : error instanceof Error
-            ? error.message
-            : "Could not reach the API";
-      cache = { user: null, status: "error", errorMessage: message };
-      return cache;
-    } finally {
-      inflight = null;
-      emit();
+      const message = error instanceof Error ? error.message : "Could not reach the API";
+      set({ user: null, status: "error", errorMessage: message });
     }
-  })();
+  },
+}));
 
-  return inflight;
-}
-
+/** The signed-in user's JobPilot account (name, email, plan), loaded once from the API. */
 export function useCurrentUser() {
   const { getToken, isLoaded, isSignedIn } = useAuth();
-  const [snapshot, setSnapshot] = useState<CacheSnapshot>(cache);
-
-  useEffect(() => {
-    const onChange = () => setSnapshot({ ...cache });
-    listeners.add(onChange);
-    return () => {
-      listeners.delete(onChange);
-    };
-  }, []);
+  const user = useCurrentUserStore((state) => state.user);
+  const status = useCurrentUserStore((state) => state.status);
+  const errorMessage = useCurrentUserStore((state) => state.errorMessage);
+  const load = useCurrentUserStore((state) => state.load);
 
   useEffect(() => {
     if (!isLoaded || !isSignedIn) {
       return;
     }
-    void loadUser(() => getToken());
-  }, [getToken, isLoaded, isSignedIn]);
+    void load(getToken);
+  }, [getToken, isLoaded, isSignedIn, load]);
 
-  return {
-    user: snapshot.user,
-    status: snapshot.status,
-    errorMessage: snapshot.errorMessage,
-  };
+  return { user, status, errorMessage };
 }

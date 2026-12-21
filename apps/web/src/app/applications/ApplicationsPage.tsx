@@ -1,5 +1,5 @@
 import { useAuth } from "@clerk/clerk-react";
-import type { Application } from "@jobpilot/shared-types";
+import type { Application, WishlistFromUrlResponse } from "@jobpilot/shared-types";
 import { Link2, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { ApplicationDetailDialog } from "@/components/kanban/ApplicationDetailDialog";
@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useApplications } from "@/hooks/useApplications";
-import { importWishlistFromUrl } from "@/lib/platformApi";
+import { apiRequest } from "@/lib/api";
 
 export function ApplicationsPage() {
   const { getToken } = useAuth();
@@ -41,7 +41,10 @@ export function ApplicationsPage() {
       if (!token) {
         throw new Error("Not signed in");
       }
-      const result = await importWishlistFromUrl(token, url);
+      const result = await apiRequest<WishlistFromUrlResponse>("/api/automation/wishlist", token, {
+        method: "POST",
+        body: { url },
+      });
       setJobUrl("");
       setUrlSuccess(`Saved ${result.company} — ${result.roleTitle} to Wishlist.`);
       await reload();

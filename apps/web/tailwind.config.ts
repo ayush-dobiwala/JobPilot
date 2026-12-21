@@ -6,8 +6,8 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Source Sans 3"', "ui-sans-serif", "system-ui", "sans-serif"],
-        display: ["Outfit", '"Source Sans 3"', "ui-sans-serif", "system-ui", "sans-serif"],
+        sans: ['"Hanken Grotesk"', "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ["Gabarito", '"Hanken Grotesk"', "ui-sans-serif", "system-ui", "sans-serif"],
       },
       colors: {
         border: "hsl(var(--border))",
@@ -39,15 +39,20 @@ const config: Config = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        sky: {
+          DEFAULT: "hsl(var(--sky))",
+          foreground: "hsl(var(--sky-foreground))",
+        },
+        "destructive-text": "hsl(var(--destructive-text))",
         popover: {
           DEFAULT: "hsl(var(--popover))",
           foreground: "hsl(var(--popover-foreground))",
         },
       },
       borderRadius: {
-        lg: "0.85rem",
-        md: "0.6rem",
-        sm: "0.4rem",
+        lg: "0.75rem",
+        md: "0.5rem",
+        sm: "0.3rem",
       },
     },
   },

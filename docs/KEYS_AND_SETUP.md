@@ -18,15 +18,14 @@ This creates `match_score_runs`.
 
 ---
 
-## 1. LLM API key (OpenAI college credit OR Anthropic)
+## 1. LLM API key (OpenAI or OpenRouter)
 
-Match Scorer needs **one** of:
+Match Scorer uses **one** of:
 
 | Option | Cost | Env |
 |--------|------|-----|
 | **OpenAI** (college $ credit) | Uses your school credit | `OPENAI_API_KEY` + `MOCK_MATCH_SCORER=false` |
-| **Anthropic Claude** | Often needs paid balance | `ANTHROPIC_API_KEY` |
-| **Mock** | Free, weaker results | `MOCK_MATCH_SCORER=true` |
+| **Mock** | Free, weaker results | `MOCK_MATCH_SCORER=true`, or no `OPENAI_API_KEY` |
 
 ### Use your college key (OpenAI or OpenRouter)
 
@@ -43,7 +42,7 @@ MOCK_MATCH_SCORER=false
 
 JobPilot auto-routes `sk-or-` keys to `https://openrouter.ai/api/v1`.
 
-**Direct OpenAI** keys start with `sk-` (not `sk-or-` / `sk-ant-`):
+**Direct OpenAI** keys start with `sk-` (not `sk-or-`):
 
 ```env
 OPENAI_API_KEY=sk-...
@@ -57,41 +56,13 @@ MOCK_MATCH_SCORER=false
 OPENAI_BASE_URL=https://whatever-your-school-says/v1
 ```
 
-4. Restart the API. Log should say `Match scorer: openrouter (...)` or `openai (...)`.
+4. Restart the API.
 
 `gpt-4o-mini` / `openai/gpt-4o-mini` is cheap — $25 lasts a long time for match scoring.
 
-### Anthropic free credit?
-
-Often **not available** anymore; console may require a card. You do **not** need Anthropic if OpenAI works.
-
-### Anthropic (optional)
-
-1. [console.anthropic.com](https://console.anthropic.com) → API keys  
-2. `ANTHROPIC_API_KEY=sk-ant-...` and leave `OPENAI_API_KEY` empty (OpenAI is preferred when both are set)
-
 ---
 
-## 2. Redis (automation queue)
-
-1. Install Docker Desktop if needed
-2. From repo root:
-
-```bash
-docker compose up -d
-```
-
-3. In `.env`:
-
-```env
-REDIS_URL=redis://localhost:6379
-```
-
-If Redis is missing, the API falls back to an in-process memory queue (fine for solo testing).
-
----
-
-## 3. Python worker
+## 2. Python worker
 
 ```bash
 cd apps/worker
@@ -101,7 +72,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 ```
 
-Chrome/Chromium is required for Selenium autofill. On macOS, Google Chrome is usually enough (`webdriver-manager` fetches the driver).
+Reading job links downloads the page directly. Chrome/Chromium is only needed if you set `JOB_PAGE_USE_BROWSER=1` (to load pages that need JavaScript) and for the Selenium autofill tests, which are skipped without it.
 
 Demo form: [http://localhost:8000/fixtures/demo-apply.html](http://localhost:8000/fixtures/demo-apply.html)
 
@@ -113,7 +84,7 @@ WORKER_INTERNAL_URL=http://localhost:8000
 
 ---
 
-## 4. Stripe (billing / Pro plan)
+## 3. Stripe (billing / Pro plan)
 
 ### Create account + keys
 
@@ -154,7 +125,7 @@ Checkout test card: `4242 4242 4242 4242`, any future expiry, any CVC.
 
 ---
 
-## 5. Clerk (refresher)
+## 4. Clerk (refresher)
 
 Already set for you. For a new machine:
 
@@ -165,7 +136,7 @@ Already set for you. For a new machine:
 
 ---
 
-## 6. Supabase (refresher)
+## 5. Supabase (refresher)
 
 1. Project Settings → API → Project URL → `SUPABASE_URL`
 2. Service role key → `SUPABASE_SERVICE_ROLE_KEY`
@@ -173,12 +144,11 @@ Already set for you. For a new machine:
 
 ---
 
-## 7. Run everything locally
+## 6. Run everything locally
 
 Terminal A:
 
 ```bash
-docker compose up -d
 bun install
 bun run --filter @jobpilot/api db:migrate
 bun run --filter @jobpilot/api dev
@@ -200,7 +170,7 @@ Open [http://localhost:5173](http://localhost:5173).
 
 ---
 
-## 8. Deploy (Step 11 checklist)
+## 7. Deploy (Step 11 checklist)
 
 Suggested free/cheap stack:
 
@@ -209,7 +179,6 @@ Suggested free/cheap stack:
 | Web | Vercel / Netlify / Cloudflare Pages |
 | API | Railway / Fly.io / Render |
 | Worker | Railway / Fly.io (needs Chrome) |
-| Redis | Upstash or Railway Redis |
 | Postgres | Supabase (already) |
 
 1. Create projects on each host
@@ -223,4 +192,4 @@ Suggested free/cheap stack:
 
 ## Users never need these keys
 
-End users only sign in with Clerk on your site. Your server holds Anthropic/Stripe/Supabase secrets.
+End users only sign in with Clerk on your site. Your server holds the OpenAI/Stripe/Supabase secrets.

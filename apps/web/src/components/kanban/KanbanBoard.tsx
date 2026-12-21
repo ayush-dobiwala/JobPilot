@@ -11,7 +11,7 @@ import type { Application, ApplicationStatus } from "@jobpilot/shared-types";
 import { useMemo, useState } from "react";
 import { ApplicationCard } from "@/components/kanban/ApplicationCard";
 import { KanbanColumn } from "@/components/kanban/KanbanColumn";
-import { KANBAN_COLUMNS, groupApplicationsByStatus } from "@/lib/applicationsApi";
+import { KANBAN_COLUMNS, groupApplicationsByStatus } from "@/lib/kanban";
 import { isApplicationStatus } from "@jobpilot/shared-types";
 
 interface KanbanBoardProps {
@@ -23,6 +23,7 @@ interface KanbanBoardProps {
 export function KanbanBoard({ applications, onSelect, onMove }: KanbanBoardProps) {
   const grouped = useMemo(() => groupApplicationsByStatus(applications), [applications]);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [stamp, setStamp] = useState<{ id: string; status: ApplicationStatus } | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -59,6 +60,7 @@ export function KanbanBoard({ applications, onSelect, onMove }: KanbanBoardProps
       return;
     }
 
+    setStamp({ id: applicationId, status: targetStatus });
     void onMove(applicationId, targetStatus);
   };
 
@@ -72,12 +74,13 @@ export function KanbanBoard({ applications, onSelect, onMove }: KanbanBoardProps
             label={column.label}
             applications={grouped[column.status]}
             onSelect={onSelect}
+            stampedId={stamp && stamp.status === column.status ? stamp.id : null}
           />
         ))}
       </div>
-      <DragOverlay>
+      <DragOverlay dropAnimation={null}>
         {activeApplication ? (
-          <div className="w-72 opacity-95">
+          <div className="pass-lifted w-72">
             <ApplicationCard application={activeApplication} onSelect={() => undefined} />
           </div>
         ) : null}

@@ -1,12 +1,16 @@
 import { useAuth } from "@clerk/clerk-react";
 import { PRO_MONTHLY_PRICE_USD } from "@jobpilot/shared-types";
 import { useEffect, useState } from "react";
-import type { Subscription } from "@jobpilot/shared-types";
+import type {
+  CheckoutSessionResponse,
+  PortalSessionResponse,
+  Subscription,
+} from "@jobpilot/shared-types";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
-import { createCheckoutSession, createPortalSession, fetchSubscription } from "@/lib/platformApi";
+import { apiRequest } from "@/lib/api";
 
 export function BillingPage() {
   const { getToken, isLoaded, isSignedIn } = useAuth();
@@ -30,7 +34,7 @@ export function BillingPage() {
         if (!token) {
           return;
         }
-        const data = await fetchSubscription(token);
+        const data = await apiRequest<Subscription | null>("/api/billing/subscription", token);
         if (!cancelled) {
           setSubscription(data);
         }
@@ -58,7 +62,11 @@ export function BillingPage() {
       if (!token) {
         throw new Error("Not signed in");
       }
-      const session = await createCheckoutSession(token);
+      const session = await apiRequest<CheckoutSessionResponse>(
+        "/api/billing/checkout-session",
+        token,
+        { method: "POST" },
+      );
       window.location.href = session.url;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Checkout failed");
@@ -75,7 +83,13 @@ export function BillingPage() {
       if (!token) {
         throw new Error("Not signed in");
       }
-      const session = await createPortalSession(token);
+      const session = await apiRequest<PortalSessionResponse>(
+        "/api/billing/portal-session",
+        token,
+        {
+          method: "POST",
+        },
+      );
       window.location.href = session.url;
     } catch (err) {
       setError(err instanceof Error ? err.message : "Portal failed");

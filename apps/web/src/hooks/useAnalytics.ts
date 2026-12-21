@@ -1,8 +1,7 @@
 import { useAuth } from "@clerk/clerk-react";
 import { useEffect, useState } from "react";
 import type { AnalyticsSummary, FunnelCounts } from "@jobpilot/shared-types";
-import { ApiTimeoutError } from "@/lib/api";
-import { fetchAnalyticsFunnel, fetchAnalyticsSummary } from "@/lib/platformApi";
+import { apiRequest } from "@/lib/api";
 
 export function useAnalytics() {
   const { getToken, isLoaded, isSignedIn } = useAuth();
@@ -31,8 +30,8 @@ export function useAnalytics() {
           return;
         }
         const [summaryData, funnelData] = await Promise.all([
-          fetchAnalyticsSummary(token),
-          fetchAnalyticsFunnel(token),
+          apiRequest<AnalyticsSummary>("/api/analytics/summary", token),
+          apiRequest<FunnelCounts>("/api/analytics/funnel", token),
         ]);
         if (cancelled) {
           return;
@@ -41,13 +40,7 @@ export function useAnalytics() {
         setFunnel(funnelData);
       } catch (err) {
         if (!cancelled) {
-          const message =
-            err instanceof ApiTimeoutError
-              ? err.message
-              : err instanceof Error
-                ? err.message
-                : "Failed to load analytics";
-          setError(message);
+          setError(err instanceof Error ? err.message : "Failed to load analytics");
         }
       } finally {
         if (!cancelled) {
